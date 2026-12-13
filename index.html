@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zuordnungsspiel: Theorien der Internationalen Beziehungen</title>
+<style>
+:root{--bg:#f6f5f1;--panel:#ffffff;--ink:#1d2330;--muted:#5d6577;--line:#cfd3dc;--accent:#2a4f9e;--accent-ink:#ffffff;--card:#eef2fb;--card-sel:#fff3c4;--ok:#d9f2dd;--ok-ink:#1b5e2b;--bad:#fde0e0;--bad-ink:#8a1f1f;--head:#e3e7f0}
+@media (prefers-color-scheme:dark){:root{--bg:#14171f;--panel:#1d212c;--ink:#e8eaf0;--muted:#a1a8b8;--line:#3a4052;--accent:#7ea2f0;--accent-ink:#10141f;--card:#252c40;--card-sel:#5a4d12;--ok:#1f4a2a;--ok-ink:#b8ecc2;--bad:#552126;--bad-ink:#f6c4c7;--head:#2a3045}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:16px 20px 8px;max-width:1500px;margin:0 auto}
+h1{font-size:1.35rem;margin:0 0 4px}
+header p{margin:0;color:var(--muted);font-size:.92rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px;max-width:1500px;margin:0 auto}
+button.btn{font:inherit;font-size:.92rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.btn:focus-visible,.card:focus-visible,.slot:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{font-weight:600;font-size:.95rem;margin-left:6px}
+</style>
+<header>
+  <h1>Zuordnungsspiel: Theorien der Internationalen Beziehungen</h1>
+  <p>Ordne jede Karte der passenden Theorie und Kategorie zu: Karte antippen/anklicken und dann das Feld wählen, oder die Karte per Drag &amp; Drop ins Feld ziehen. Ein Klick auf ein belegtes Feld legt die Karte zurück.</p>
+</header>
+<div class="bar">
+  <button class="btn primary" id="check">Überprüfen</button>
+  <button class="btn" id="shuffle">Neu mischen</button>
+  <span id="msg" role="status" aria-live="polite"></span>
+</div>
+
+<style>
+main{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;max-width:1500px;margin:0 auto;padding:8px 20px 28px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+#pool{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;display:flex;flex-direction:column;gap:8px}
+@media (max-width:900px){#pool{position:static;max-height:none}}
+#pool h2,.boardwrap h2{font-size:.95rem;margin:0 0 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.88rem;cursor:grab;user-select:none}
+.card.sel{background:var(--card-sel);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.empty-pool{color:var(--muted);font-size:.9rem;padding:8px}
+.boardwrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:6px;width:100%;min-width:640px;table-layout:fixed}
+th{background:var(--head);padding:10px;border-radius:8px;font-size:1rem}
+th.cat,td.cat{width:150px}
+td.cat{background:var(--head);font-weight:600;font-size:.85rem;padding:8px;border-radius:8px}
+.slot{height:100%;min-height:78px;border:2px dashed var(--line);border-radius:8px;padding:6px 8px;font-size:.82rem;cursor:pointer;background:var(--panel)}
+.slot.over{border-color:var(--accent);background:var(--card)}
+.slot.filled{border-style:solid;background:var(--card)}
+.slot.ok{background:var(--ok);color:var(--ok-ink);border-color:var(--ok-ink)}
+.slot.bad{background:var(--bad);color:var(--bad-ink);border-color:var(--bad-ink)}
+.slot .mark{font-weight:700;margin-right:4px}
+td.cell{padding:0;vertical-align:top}
+</style>
+<main>
+  <aside id="pool" aria-label="Kartenstapel"><h2>Karten</h2><div id="cards"></div></aside>
+  <section class="boardwrap">
+    <h2>Spielbrett</h2>
+    <table>
+      <thead><tr><th class="cat">Kategorie</th><th>Realismus</th><th>Institutionalismus</th><th>Liberalismus</th></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const CATS=["Grundhaltung","Akteure","Erklärungsebene / zentraler Faktor","Rolle der Anarchie","Rolle von Macht und Militär","Bedingungen für Frieden und Kooperation","Hindernisse / Probleme","Vertreter"];
+const D=[
+["Skeptischste Theorie: Die Anarchie lässt sich kaum eindämmen, dauerhafter Frieden und dauerhafte Kooperation sind schwer herzustellen.","Interdependenz und Regime dämmen die Anarchie wirksam ein. Sie wird nicht überwunden, aber Frieden und Kooperation sind auch ohne Hegemon möglich.","Die Probleme der internationalen Anarchie werden im Inneren der Staaten bekämpft."],
+["Nur Staaten: einheitlich, zweckrational und egoistisch.","Staaten; im Mittelpunkt stehen zwischenstaatliche Zusammenarbeit und Regime.","Keine einheitlichen Staaten, sondern viele innerstaatliche und gesellschaftliche Akteure. Der Staat ist das außenpolitische Handlungsorgan der Gesellschaft."],
+["Internationales System: Machtverteilung und (militärische) Technologie.","Internationales System: Interdependenz und Regime.","Innerstaatliche Strukturen: Staats- und Gesellschaftsordnung, Interessenvermittlung, Entscheidungsfindung, Politikstile."],
+["Anarchie erzeugt fundamentale Unsicherheit; Staaten müssen sich zuerst um Überleben und Sicherheit kümmern.","Die Anarchie bleibt bestehen, wird aber durch Interdependenz und Regime eingedämmt.","Unsicherheit und Ineffizienz der Anarchie werden im Inneren der Staaten bekämpft."],
+["Militärische Macht ist zentral und immer relativ; es entstehen Machtkonkurrenz und Sicherheitsdilemma.","Der Wert militärischer Macht sinkt (nukleare Abschreckung, Guerillakriege); konventionelle Mittel taugen nicht für Umwelt, Klima, Weltmärkte.","Im Text nicht Thema; im Fokus steht die innere Verfasstheit der Staaten."],
+["Hohe Machtkonzentration: Ein Hegemon kann für Ordnung sorgen, aber nur vorübergehend. Bipolare Systeme stehen in der Mitte, multipolare sind instabil.","Interdependenz erzeugt Bedarf an Zusammenarbeit; Regime (Regeln, Überwachung, Sanktionen) schaffen Vertrauen.","Verlässlich regelgeleitete, kooperative Politikstile im Inneren, vor allem Demokratie (demokratischer Frieden)."],
+["Misstrauen und Sicherheitsdilemma; Angst vor Betrug und davor, weniger zu profitieren als der Partner.","Gefahr, von Kooperationspartnern betrogen und ausgenutzt zu werden – hier helfen Regime.","Nicht-demokratische Staaten neigen eher zu Gewalt, Unilateralismus und Regelverletzungen; Demokratien misstrauen ihnen."],
+["Morgenthau, Waltz (Neorealismus)","Keohane, Nye","Kant (Hypothese vom „demokratischen Frieden“, 1795)"]];
+const cards=[];D.forEach((r,ri)=>r.forEach((t,ci)=>cards.push({id:ri*3+ci,text:t,slot:ri*3+ci})));
+const NUM=[12,16,9,10,23,22,21,18,20,17,8,5,15,7,6,13,1,2,3,11,19,14,24,4];
+const lab=id=>NUM[id]+' · '+cards[id].text;
+let placed=Array(24).fill(null), order=[], selected=null, checked=false, dragId=null;
+const $=s=>document.querySelector(s);
+const shuffle=()=>{order=cards.map(c=>c.id);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}};
+function place(id,i){const old=placed.indexOf(id);if(old>-1)placed[old]=null;placed[i]=id;selected=null;checked=false;$('#msg').textContent='';render()}
+function unplace(i){placed[i]=null;checked=false;$('#msg').textContent='';render()}
+function render(){
+  const pool=$('#cards');pool.innerHTML='';pool.style.cssText='display:flex;flex-direction:column;gap:8px';
+  const free=order.filter(id=>!placed.includes(id));
+  if(!free.length){const e=document.createElement('div');e.className='empty-pool';e.textContent='Alle Karten sind platziert. Jetzt überprüfen!';pool.appendChild(e)}
+  free.forEach(id=>{const c=document.createElement('div');c.className='card'+(selected===id?' sel':'');c.textContent=lab(id);c.draggable=true;c.tabIndex=0;c.setAttribute('role','button');
+    c.onclick=()=>{selected=selected===id?null:id;render()};
+    c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.onclick()}};
+    c.ondragstart=e=>{dragId=id;e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move'};
+    pool.appendChild(c)});
+  const body=$('#body');body.innerHTML='';
+  CATS.forEach((cat,r)=>{const tr=document.createElement('tr');const th=document.createElement('td');th.className='cat';th.textContent=cat;tr.appendChild(th);
+    for(let c=0;c<3;c++){const i=r*3+c;const td=document.createElement('td');td.className='cell';const s=document.createElement('div');s.className='slot';s.tabIndex=0;s.setAttribute('role','button');
+      const id=placed[i];
+      if(id!==null){s.classList.add('filled');const ok=cards[id].slot===i;
+        if(checked){s.classList.add(ok?'ok':'bad');const m=document.createElement('span');m.className='mark';m.textContent=ok?'✓':'✗';s.appendChild(m)}
+        s.appendChild(document.createTextNode(lab(id)));s.title='Klicken, um die Karte zurückzulegen'}
+      else{s.setAttribute('aria-label','Leeres Feld')}
+      s.onclick=()=>{if(selected!==null)place(selected,i);else if(id!==null)unplace(i)};
+      s.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();s.onclick()}};
+      s.ondragover=e=>{e.preventDefault();s.classList.add('over')};
+      s.ondragleave=()=>s.classList.remove('over');
+      s.ondrop=e=>{e.preventDefault();s.classList.remove('over');if(dragId!==null){place(dragId,i);dragId=null}};
+      td.appendChild(s);tr.appendChild(td)}
+    body.appendChild(tr)});
+}
+$('#pool').ondragover=e=>e.preventDefault();
+$('#pool').ondrop=e=>{e.preventDefault();const i=placed.indexOf(dragId);if(i>-1)unplace(i);dragId=null};
+$('#check').onclick=()=>{checked=true;render();const n=placed.filter(x=>x!==null).length;const ok=placed.filter((x,i)=>x!==null&&cards[x].slot===i).length;
+  $('#msg').textContent=n<24?`${ok} von ${n} platzierten Karten richtig (noch ${24-n} offen).`:ok===24?'Alles richtig – sehr gut! 🎉':`${ok} von 24 richtig.`};
+$('#shuffle').onclick=()=>{placed=Array(24).fill(null);selected=null;checked=false;$('#msg').textContent='';shuffle();render()};
+shuffle();render();
+</script>
+</body>
+</html>
